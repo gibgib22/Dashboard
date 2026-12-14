@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PT Asta Sinergy — Logistics & Hospital Delivery Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Grafik Profitable vs Loss -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .tab-active {
+            background-color: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.15);
+        }
+        .tab-inactive {
+            background-color: #ffffff;
+            color: #475569;
+        }
+        .tab-inactive:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        /* Animasi halus untuk modal & notifikasi */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+                <!-- Brand & Domain Identity -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm">
+                            <i data-lucide="truck" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg font-bold tracking-tight text-slate-900">ASTA SINERGY</h1>
+                                <span class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-full">v1.0 MVP</span>
+                            </div>
+                            <p class="text-xs text-slate-500">Integrated Medical Logistics & Cost Dashboard</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Role Switcher (Untuk Simulasi Presentasi) -->
+                <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                    <button onclick="switchRole('manajemen')" id="btn-role-manajemen" class="tab-active flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        <span>Manajemen</span>
+                    </button>
+                    <button onclick="switchRole('admin')" id="btn-role-admin" class="tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all relative">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Admin Ops</span>
+                        <span id="admin-badge" class="ml-1 px-1.5 py-0.2 text-[10px] font-bold bg-amber-500 text-white rounded-full">2</span>
+                    </button>
+                    <button onclick="switchRole('driver')" id="btn-role-driver" class="tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                        <span>Portal Driver</span>
+                    </button>
+                </div>
+
+                <!-- Active Domain Session Indicator -->
+                <div class="hidden lg:flex items-center gap-2.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                    <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <div class="text-right">
+                        <p id="active-user-email" class="text-xs font-semibold text-slate-800">manajemen@asta-sinergy.com</p>
+                        <p id="active-user-role" class="text-[10px] text-slate-500">Domain Verified • Full Access</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- =================================================================== -->
+        <!-- VIEW 1: MANAJEMEN (EXECUTIVE DASHBOARD & 5 RESULT SUMMARY)          -->
+        <!-- =================================================================== -->
+        <section id="view-manajemen" class="space-y-6 animate-fade-in">
+            <!-- Top Filter & Export Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Executive Summary & Analisa Profitabilitas</h2>
+                    <p class="text-xs text-slate-500">Pantau 5 metrik utama hasil operasional & Break-Even Point (BEP) armada.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Filter Periode -->
+                    <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+                        <button onclick="setPeriod('harian')" id="period-harian" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900">Harian</button>
+                        <button onclick="setPeriod('mingguan')" id="period-mingguan" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900">Mingguan</button>
+                        <button onclick="setPeriod('bulanan')" id="period-bulanan" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm">Bulanan</button>
+                    </div>
+
+                    <!-- Pilih Bulan -->
+                    <select id="month-selector" onchange="updateDashboardMetrics()" class="bg-white border border-slate-300 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="nov2026">November 2026</option>
+                        <option value="des2026" selected>Desember 2026 (Berjalan)</option>
+                    </select>
+
+                    <!-- Export Report Button -->
+                    <button onclick="exportReport('Excel / PPT')" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-sm transition-all">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Export Report</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 5 CORE RESULT CARDS (Sesuai Transkrip Meeting) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- 1. Total Trip -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-blue-300 transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">1. Total Trip</span>
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="route" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="kpi-trip" class="text-2xl font-extrabold text-slate-900">142</h3>
+                        <span class="text-xs font-medium text-slate-500">Pengiriman</span>
+                    </div>
+                    <p class="text-[11px] text-emerald-600 font-medium mt-2 flex items-center gap-1">
+                        <i data-lucide="trending-up" class="w-3 h-3"></i> Target: 100–150 trip/bln
+                    </p>
+                </div>
+
+                <!-- 2. Total Volume -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-300 transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">2. Total Volume</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <i data-lucide="box" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="kpi-volume" class="text-2xl font-extrabold text-slate-900">485.5</h3>
+                        <span class="text-xs font-medium text-slate-500">m³ (Kubik)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-2">Kapasitas armada terpakai 84%</p>
+                </div>
+
+                <!-- 3. Jumlah Barang -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-purple-300 transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">3. Jumlah Barang</span>
+                        <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                            <i data-lucide="packages" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="kpi-items" class="text-2xl font-extrabold text-slate-900">3,840</h3>
+                        <span class="text-xs font-medium text-slate-500">Koli / Unit</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-2">Alkes & Farmasi ke 18 RS</p>
+                </div>
+
+                <!-- 4. Konsumtif / Operasional -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-all cursor-pointer" onclick="openCostBreakdownModal()">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">4. Biaya Konsumtif</span>
+                        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <i data-lucide="fuel" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <h3 id="kpi-cost" class="text-xl font-extrabold text-amber-700">Rp 38.450.000</h3>
+                    </div>
+                    <p class="text-[11px] text-blue-600 font-medium mt-2 underline flex items-center gap-1">
+                        <span>Lihat rincian Bensin, Tol & MP</span>
+                        <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                    </p>
+                </div>
+
+                <!-- 5. Profit -->
+                <div class="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 shadow-md">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">5. Net Profit</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <h3 id="kpi-profit" class="text-xl font-extrabold text-white">Rp 84.200.000</h3>
+                    </div>
+                    <p id="kpi-margin" class="text-[11px] text-emerald-300 font-medium mt-2">Margin Bersih: 68.6% (Profitable)</p>
+                </div>
+            </div>
+
+            <!-- Grafik Profitable vs Loss + Analisa BEP Armada -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Chart Section -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Grafik Analisa Profitable vs Biaya Operasional</h3>
+                            <p class="text-xs text-slate-500">Perbandingan Omzet, Biaya Konsumtif (Prorata Driver), dan Net Profit</p>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Status: Profitable
+                        </span>
+                    </div>
+                    <div class="h-64 w-full">
+                        <canvas id="profitChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- BEP (Break-Even Point) Armada Tracker -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-bold text-slate-900">Simulasi BEP Investasi Armada</h3>
+                            <span class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-md">Unit #01</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">Acuan manajemen untuk keputusan ekspansi penambahan unit & manpower.</p>
+
+                        <div class="space-y-4">
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-500">Nilai Investasi Mobil</span>
+                                    <span class="font-bold text-slate-900">Rp 180.000.000</span>
+                                </div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="text-slate-500">Akumulasi Profit s/d Saat Ini</span>
+                                    <span id="bep-current" class="font-bold text-emerald-600">Rp 148.500.000</span>
+                                </div>
+                                <!-- Progress Bar -->
+                                <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                                    <div id="bep-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 82.5%"></div>
+                                </div>
+                                <div class="flex justify-between text-[11px] mt-1.5">
+                                    <span id="bep-percent" class="font-semibold text-emerald-700">82.5% Tercapai</span>
+                                    <span class="text-slate-500">Estimasi Lunas: ~0.4 Bulan lagi</span>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                                    <span class="text-slate-500">Rata-rata Profit / Trip</span>
+                                    <span class="font-semibold text-slate-900">Rp 592.957</span>
+                                </div>
+                                <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
+                                    <span class="text-slate-500">Rata-rata Biaya Prorata / Trip</span>
+                                    <span class="font-semibold text-amber-700">Rp 270.774</span>
+                                </div>
+                                <div class="flex items-center justify-between py-1.5">
+                                    <span class="text-slate-500">RS Order Terbanyak</span>
+                                    <span class="font-semibold text-blue-700">RSUP Fatmawati (28 Trip)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500 italic">"Dengan tren 140+ trip/bulan, BEP 1 unit armada tercapai dalam ~2.2 bulan operasional."</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABEL DATA TRIP & TOMBOL DETAIL -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Data Trip & Pengiriman Rumah Sakit</h3>
+                        <p class="text-xs text-slate-500">Menampilkan ringkasan volume, berat, biaya prorata harian, dan tombol rincian barang.</p>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                        <input type="text" id="trip-search" onkeyup="renderTripsTable()" placeholder="Cari RS tujuan / No. SJ..." class="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-64">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4">ID Trip & Tgl SJ</th>
+                                <th class="py-3.5 px-4">Rute Pengiriman (Asal → RS Tujuan)</th>
+                                <th class="py-3.5 px-4 text-right">Volume</th>
+                                <th class="py-3.5 px-4 text-right">Berat</th>
+                                <th class="py-3.5 px-4 text-right">Biaya Prorata</th>
+                                <th class="py-3.5 px-4 text-right">Tagihan (Harga)</th>
+                                <th class="py-3.5 px-4 text-right">Profit</th>
+                                <th class="py-3.5 px-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trips-table-body" class="divide-y divide-slate-100 text-xs">
+                            <!-- Diisi via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 2: ADMIN OPERASIONAL (APPROVAL BARANG MANUAL & REKONSILIASI)   -->
+        <!-- =================================================================== -->
+        <section id="view-admin" class="hidden space-y-6 animate-fade-in">
+            <!-- Header Admin -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-bold text-slate-900">Kontrol Operasional & Approval Database</h2>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full">Admin Gatekeeper</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Verifikasi input barang manual dari driver sebelum masuk ke Master Database & sinkronisasi tanggal Surat Jalan vs Invoice.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportReport('Rekap Surat Jalan & Invoice')" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Cetak Rekap Mingguan</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Highlighted Box: Antrean Approval Input Manual Driver -->
+            <div class="bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-amber-950">Notifikasi: Antrean Approval Barang Manual dari Driver</h3>
+                            <p class="text-xs text-amber-800">Barang di bawah ini tidak ditemukan driver di database dan diinput manual. Wajib dicek Admin sebelum masuk Master DB.</p>
+                        </div>
+                    </div>
+                    <span id="pending-count-label" class="px-3 py-1 bg-amber-200 text-amber-950 text-xs font-bold rounded-full self-start sm:self-auto">2 Menunggu Verifikasi</span>
+                </div>
+
+                <div id="approval-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Diisi via JavaScript -->
+                </div>
+            </div>
+
+            <!-- Tabel Rekonsiliasi Tanggal Surat Jalan vs Tanggal Invoice -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Rekonsiliasi Tanggal Surat Jalan (DN) vs Tanggal Invoice</h3>
+                        <p class="text-xs text-slate-500">Memisahkan tanggal pengiriman fisik dengan tanggal penagihan agar tidak terjadi selisih periode.</p>
+                    </div>
+                    <span class="text-xs text-slate-500 flex items-center gap-1">
+                        <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-blue-600"></i> Arsip Scan SJ terhubung ke Google Drive
+                    </span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">No. Surat Jalan</th>
+                                <th class="py-3 px-4">Tgl Surat Jalan (Fisik)</th>
+                                <th class="py-3 px-4">Tgl Pembuatan Invoice</th>
+                                <th class="py-3 px-4">Rumah Sakit Tujuan</th>
+                                <th class="py-3 px-4">Driver</th>
+                                <th class="py-3 px-4 text-center">Status Dokumen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-reconcile-body" class="divide-y divide-slate-100 text-xs">
+                            <!-- Diisi via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 3: DRIVER PORTAL (INPUT TRIP, AUTO-FILL KODE & BIAYA HARIAN)   -->
+        <!-- =================================================================== -->
+        <section id="view-driver" class="hidden animate-fade-in">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <!-- Banner Info Akun Generik Driver -->
+                <div class="bg-blue-600 text-white p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center">
+                            <i data-lucide="user-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-bold">Portal Input Lapangan — Driver 1</h2>
+                                <span class="px-2 py-0.5 text-[10px] font-semibold bg-white/20 rounded-full">Armada B 9124 TXT</span>
+                            </div>
+                            <p class="text-xs text-blue-100 mt-0.5">Login: <strong>driver1@asta-sinergy.com</strong> (Akun berbasis unit armada, aman untuk pergantian personel)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab di Portal Driver: Input Pengiriman vs Input Biaya Harian -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- FORM A: INPUT PENGIRIMAN BARANG (TRIP) -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="border-b border-slate-100 pb-3 mb-4">
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs flex items-center justify-center font-bold">A</span>
+                                Input Pengiriman (Surat Jalan)
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-1">Tanda <span class="text-red-500 font-bold">*</span> wajib diisi sebelum lanjut.</p>
+                        </div>
+
+                        <form id="driver-trip-form" onsubmit="handleDriverTripSubmit(event)" class="space-y-3.5 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">Rumah Sakit Tujuan <span class="text-red-500">*</span></label>
+                                <select id="drv-rs" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">-- Pilih Rumah Sakit Tujuan --</option>
+                                    <option value="RSUP Fatmawati">RSUP Fatmawati (Jakarta Selatan)</option>
+                                    <option value="RS Mitra Keluarga Bekasi">RS Mitra Keluarga (Bekasi Timur)</option>
+                                    <option value="RSCM Kencana">RSCM Kencana (Jakarta Pusat)</option>
+                                    <option value="RS Siloam Lippo Cikarang">RS Siloam (Lippo Cikarang)</option>
+                                    <option value="RS Hermina Grand Wisata">RS Hermina (Grand Wisata)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Jalan <span class="text-red-500">*</span></label>
+                                <input type="text" id="drv-sj" required value="SJ-2026-1208" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <!-- Toggle Mode Database vs Input Manual -->
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input type="checkbox" id="drv-manual-toggle" onchange="toggleManualItemMode()" class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500">
+                                    <span class="font-semibold text-slate-800">Barang tidak ada di database (Input Manual)</span>
+                                </label>
+                                <p class="text-[10px] text-slate-500 mt-1 pl-6">Jika dicentang, data akan dikirim ke Admin Ops untuk diverifikasi (Approval).</p>
+                            </div>
+
+                            <!-- Mode 1: Tarik Data Otomatis dari Master DB -->
+                            <div id="db-lookup-fields" class="space-y-3">
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1">Pilih Kode Barang (Master DB) <span class="text-red-500">*</span></label>
+                                    <select id="drv-item-code" onchange="autoFillItemDetails()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="TS-001">TS-001 — Surgical Bed Electric (Vol: 1.8 m³ | 85 kg)</option>
+                                        <option value="ALK-042">ALK-042 — Patient Monitor ICU (Vol: 0.4 m³ | 12 kg)</option>
+                                        <option value="FRM-109">FRM-109 — Box Cairan Infus Steril (Vol: 0.6 m³ | 25 kg)</option>
+                                        <option value="LAB-015">LAB-015 — Centrifuge Analyzer (Vol: 0.9 m³ | 40 kg)</option>
+                                    </select>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2.5 bg-blue-50/60 p-3 rounded-xl border border-blue-100">
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block">Volume Satuan (Auto)</span>
+                                        <span id="auto-vol" class="font-bold text-slate-900">1.8 m³</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block">Berat Satuan (Auto)</span>
+                                        <span id="auto-weight" class="font-bold text-slate-900">85 kg</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mode 2: Input Manual (Muncul jika checkbox dicentang) -->
+                            <div id="manual-input-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-amber-50 border border-amber-300">
+                                <div class="flex items-center gap-1.5 text-amber-800 font-bold text-[11px]">
+                                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                                    <span>Mode Input Manual (Membutuhkan Approval Admin)</span>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1">Nama Barang Baru <span class="text-red-500">*</span></label>
+                                    <input type="text" id="manual-item-name" placeholder="Contoh: Lampu Operasi Mobile LED" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 mb-1">Est. Volume (m³) <span class="text-red-500">*</span></label>
+                                        <input type="number" step="0.1" id="manual-item-vol" value="1.2" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2">
+                                    </div>
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 mb-1">Est. Berat (kg) <span class="text-red-500">*</span></label>
+                                        <input type="number" id="manual-item-weight" value="45" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">Jumlah Barang (Koli/Unit) <span class="text-red-500">*</span></label>
+                                <input type="number" id="drv-qty" min="1" value="3" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                                <span>Simpan Data Trip</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- FORM B: INPUT BIAYA HARIAN DRIVER & SIMULASI PRORATA OTOMATIS -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="border-b border-slate-100 pb-3 mb-4">
+                                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 text-xs flex items-center justify-center font-bold">B</span>
+                                    Input Biaya Operasional Harian
+                                </h3>
+                                <p class="text-[11px] text-slate-500 mt-1">Biaya harian otomatis dibagi rata (Prorata) ke seluruh trip hari ini.</p>
+                            </div>
+
+                            <div class="space-y-3 text-xs">
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1">BBM / Bensin (Rp) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="cost-fuel" oninput="calculateProrataPreview()" value="120000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1">Biaya Tol & Parkir (Rp) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="cost-toll" oninput="calculateProrataPreview()" value="45000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1">Uang Makan / Harian & Kuli (Rp) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="cost-daily" oninput="calculateProrataPreview()" value="35000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                            </div>
+
+                            <!-- Live Prorata Calculation Box -->
+                            <div class="mt-4 p-4 rounded-xl bg-slate-900 text-white space-y-2">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Total Biaya Harian Driver:</span>
+                                    <span id="prorata-total-day" class="font-bold text-amber-400">Rp 200.000</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-slate-400">Jumlah Trip Hari Ini:</span>
+                                    <span id="prorata-trip-count" class="font-bold text-white">5 Trip</span>
+                                </div>
+                                <div class="border-t border-slate-700 pt-2 flex items-center justify-between">
+                                    <span class="text-xs font-medium text-emerald-300">Beban Prorata per Trip:</span>
+                                    <span id="prorata-per-trip" class="text-base font-extrabold text-emerald-400">Rp 40.000 / trip</span>
+                                </div>
+                                <p class="text-[10px] text-slate-400 leading-relaxed pt-1">
+                                    *Sesuai aturan sistem: Total pengeluaran harian Rp 200.000 dibagi rata ke 5 pengiriman hari ini agar perhitungan profit per rumah sakit tetap akurat.
+                                </p>
+                            </div>
+                        </div>
+
+                        <button onclick="applyDailyProrata()" class="mt-4 w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-xs">
+                            <i data-lucide="calculator" class="w-4 h-4"></i>
+                            <span>Update Biaya Harian & Hitung Prorata</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 1: DETAIL BARANG PER TRIP (Sesuai Request Button Detail)      -->
+    <!-- =================================================================== -->
+    <div id="trip-detail-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <span id="modal-trip-id" class="text-[11px] font-bold uppercase tracking-wider text-blue-600">TRIP-001</span>
+                    <h3 id="modal-trip-route" class="text-base font-bold text-slate-900">Gudang Bekasi → RSUP Fatmawati</h3>
+                </div>
+                <button onclick="closeModal('trip-detail-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 text-xs">
+                <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">Tgl Surat Jalan</span>
+                        <span id="modal-sj-date" class="font-bold text-slate-900">12 Des 2026</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">Tgl Invoice</span>
+                        <span id="modal-inv-date" class="font-bold text-slate-900">13 Des 2026</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block text-[10px]">Driver / Armada</span>
+                        <span id="modal-driver" class="font-bold text-slate-900">Driver 1</span>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-2">Rincian Muatan Barang (All Items):</h4>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-100 text-[10px] font-bold uppercase text-slate-600">
+                                <tr>
+                                    <th class="py-2 px-3">Kode</th>
+                                    <th class="py-2 px-3">Nama Barang</th>
+                                    <th class="py-2 px-3 text-right">Qty</th>
+                                    <th class="py-2 px-3 text-right">Vol</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-items-list" class="divide-y divide-slate-100">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Harga Tagihan Pengiriman:</span>
+                        <span id="modal-price" class="font-bold text-slate-900">Rp 1.450.000</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Alokasi Biaya Konsumtif (Prorata):</span>
+                        <span id="modal-prorata" class="font-bold text-amber-700">- Rp 40.000</span>
+                    </div>
+                    <div class="flex justify-between border-t border-emerald-200 pt-1.5 text-sm">
+                        <span class="font-bold text-emerald-900">Net Profit Trip Ini:</span>
+                        <span id="modal-net-profit" class="font-extrabold text-emerald-700">Rp 1.410.000</span>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeModal('trip-detail-modal')" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800">Tutup Detail</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 2: RINCIAN BIAYA KONSUMTIF / OPERASIONAL                      -->
+    <!-- =================================================================== -->
+    <div id="cost-breakdown-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-amber-50">
+                <div>
+                    <h3 class="text-base font-bold text-amber-950">Rincian Biaya Konsumtif (Budget)</h3>
+                    <p class="text-xs text-amber-800">Akumulasi input harian seluruh driver bulan ini</p>
+                </div>
+                <button onclick="closeModal('cost-breakdown-modal')" class="p-1.5 rounded-lg text-amber-700 hover:bg-amber-200/50">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <span class="font-medium text-slate-700">1. Bahan Bakar (Bensin / Solar)</span>
+                    <span class="font-bold text-slate-900">Rp 18.200.000</span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <span class="font-medium text-slate-700">2. Biaya Tol & Parkir RS</span>
+                    <span class="font-bold text-slate-900">Rp 7.450.000</span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <span class="font-medium text-slate-700">3. Uang Harian & Makan Driver</span>
+                    <span class="font-bold text-slate-900">Rp 6.800.000</span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <span class="font-medium text-slate-700">4. Manpower / Bongkar Muat</span>
+                    <span class="font-bold text-slate-900">Rp 6.000.000</span>
+                </div>
+                <div class="flex justify-between items-center p-3.5 bg-amber-100 rounded-xl font-bold text-amber-950 text-sm">
+                    <span>Total Biaya Konsumtif</span>
+                    <span>Rp 38.450.000</span>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeModal('cost-breakdown-modal')" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Master Database Barang (Simulasi)
+        const masterDatabase = {
+            'TS-001': { name: 'Surgical Bed Electric', vol: 1.8, weight: 85, rate: 350000 },
+            'ALK-042': { name: 'Patient Monitor ICU', vol: 0.4, weight: 12, rate: 220000 },
+            'FRM-109': { name: 'Box Cairan Infus Steril', vol: 0.6, weight: 25, rate: 180000 },
+            'LAB-015': { name: 'Centrifuge Analyzer', vol: 0.9, weight: 40, rate: 290000 }
+        };
+
+        // Dummy Data Trips
+        let tripsData = [
+            {
+                id: 'TRP-2612-01',
+                sjNo: 'SJ-2026-1201',
+                sjDate: '10 Des 2026',
+                invDate: '11 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: 'RSUP Fatmawati',
+                driver: 'Driver 1',
+                volume: 4.2,
+                weight: 195,
+                prorataCost: 40000,
+                price: 1450000,
+                items: [
+                    { code: 'TS-001', name: 'Surgical Bed Electric', qty: 2, vol: 3.6 },
+                    { code: 'FRM-109', name: 'Box Cairan Infus Steril', qty: 1, vol: 0.6 }
+                ]
+            },
+            {
+                id: 'TRP-2612-02',
+                sjNo: 'SJ-2026-1202',
+                sjDate: '10 Des 2026',
+                invDate: '11 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: 'RS Mitra Keluarga Bekasi',
+                driver: 'Driver 1',
+                volume: 2.4,
+                weight: 100,
+                prorataCost: 40000,
+                price: 920000,
+                items: [
+                    { code: 'FRM-109', name: 'Box Cairan Infus Steril', qty: 4, vol: 2.4 }
+                ]
+            },
+            {
+                id: 'TRP-2612-03',
+                sjNo: 'SJ-2026-1203',
+                sjDate: '11 Des 2026',
+                invDate: '12 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: 'RSCM Kencana',
+                driver: 'Driver 2',
+                volume: 3.1,
+                weight: 132,
+                prorataCost: 45000,
+                price: 1280000,
+                items: [
+                    { code: 'LAB-015', name: 'Centrifuge Analyzer', qty: 3, vol: 2.7 },
+                    { code: 'ALK-042', name: 'Patient Monitor ICU', qty: 1, vol: 0.4 }
+                ]
+            },
+            {
+                id: 'TRP-2612-04',
+                sjNo: 'SJ-2026-1204',
+                sjDate: '12 Des 2026',
+                invDate: '14 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: 'RS Siloam Lippo Cikarang',
+                driver: 'Driver 1',
+                volume: 3.6,
+                weight: 170,
+                prorataCost: 40000,
+                price: 1350000,
+                items: [
+                    { code: 'TS-001', name: 'Surgical Bed Electric', qty: 2, vol: 3.6 }
+                ]
+            },
+            {
+                id: 'TRP-2612-05',
+                sjNo: 'SJ-2026-1205',
+                sjDate: '13 Des 2026',
+                invDate: '14 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: 'RS Hermina Grand Wisata',
+                driver: 'Driver 3',
+                volume: 1.8,
+                weight: 62,
+                prorataCost: 38000,
+                price: 780000,
+                items: [
+                    { code: 'ALK-042', name: 'Patient Monitor ICU', qty: 3, vol: 1.2 },
+                    { code: 'FRM-109', name: 'Box Cairan Infus Steril', qty: 1, vol: 0.6 }
+                ]
+            }
+        ];
+
+        // Dummy Pending Manual Items (Untuk Admin Approval)
+        let pendingApprovals = [
+            {
+                id: 'MAN-01',
+                sjNo: 'SJ-2026-1206',
+                driver: 'Driver 1',
+                hospital: 'RSUP Fatmawati',
+                itemName: 'Tiang Infus Stainless Portable',
+                qty: 5,
+                estVol: 1.5,
+                estWeight: 35,
+                timestamp: 'Hari ini, 14:20 WIB'
+            },
+            {
+                id: 'MAN-02',
+                sjNo: 'SJ-2026-1207',
+                driver: 'Driver 2',
+                hospital: 'RS Siloam Lippo Cikarang',
+                itemName: 'Lemari Narkotika Medis 2 Pintu',
+                qty: 1,
+                estVol: 2.1,
+                estWeight: 68,
+                timestamp: 'Hari ini, 16:05 WIB'
+            }
+        ];
+
+        let currentProrataPerTrip = 40000;
+        let profitChartInstance = null;
+
+        // Format Rupiah
+        function formatIDR(num) {
+            return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+        }
+
+        // Toast Notification
+        function showToast(title, message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'warning' ? 'bg-amber-600' : type === 'info' ? 'bg-blue-600' : 'bg-slate-900';
+            toast.className = `${bgClass} text-white p-4 rounded-xl shadow-lg pointer-events-auto animate-fade-in flex items-start gap-3`;
+            toast.innerHTML = `
+                <div class="mt-0.5"><i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i></div>
+                <div class="flex-1">
+                    <h4 class="text-xs font-bold">${title}</h4>
+                    <p class="text-[11px] text-slate-200 mt-0.5">${message}</p>
+                </div>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.remove();
+            }, 3800);
+        }
+
+        // Switch Role View (Manajemen / Admin / Driver)
+        function switchRole(role) {
+            ['manajemen', 'admin', 'driver'].forEach(r => {
+                document.getElementById(`view-${r}`).classList.add('hidden');
+                const btn = document.getElementById(`btn-role-${r}`);
+                btn.classList.remove('tab-active');
+                btn.classList.add('tab-inactive');
+            });
+
+            document.getElementById(`view-${role}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`btn-role-${role}`);
+            activeBtn.classList.remove('tab-inactive');
+            activeBtn.classList.add('tab-active');
+
+            // Update simulated email domain indicator
+            const emailEl = document.getElementById('active-user-email');
+            const roleEl = document.getElementById('active-user-role');
+            if (role === 'manajemen') {
+                emailEl.textContent = 'manajemen@asta-sinergy.com';
+                roleEl.textContent = 'Domain Verified • Executive Access';
+            } else if (role === 'admin') {
+                emailEl.textContent = 'admin@asta-sinergy.com';
+                roleEl.textContent = 'Domain Verified • Master DB Gatekeeper';
+            } else {
+                emailEl.textContent = 'driver1@asta-sinergy.com';
+                roleEl.textContent = 'Domain Verified • Fleet Unit #01';
+            }
+        }
+
+        // Period Filter Button State
+        function setPeriod(period) {
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+                btn.classList.add('text-slate-600', 'font-medium');
+            });
+            const active = document.getElementById(`period-${period}`);
+            active.classList.remove('text-slate-600', 'font-medium');
+            active.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+            updateDashboardMetrics();
+        }
+
+        // Update 5 Core KPIs based on Month Selection
+        function updateDashboardMetrics() {
+            const month = document.getElementById('month-selector').value;
+            if (month === 'nov2026') {
+                document.getElementById('kpi-trip').textContent = '128';
+                document.getElementById('kpi-volume').textContent = '432.0';
+                document.getElementById('kpi-items').textContent = '3,410';
+                document.getElementById('kpi-cost').textContent = 'Rp 34.800.000';
+                document.getElementById('kpi-profit').textContent = 'Rp 76.500.000';
+                document.getElementById('kpi-margin').textContent = 'Margin Bersih: 68.7% (Profitable)';
+            } else {
+                const extraTrips = tripsData.length - 5;
+                document.getElementById('kpi-trip').textContent = 142 + extraTrips;
+                document.getElementById('kpi-volume').textContent = (485.5 + extraTrips * 2.4).toFixed(1);
+                document.getElementById('kpi-items').textContent = (3840 + extraTrips * 3).toLocaleString('id-ID');
+                document.getElementById('kpi-cost').textContent = 'Rp 38.450.000';
+                document.getElementById('kpi-profit').textContent = formatIDR(84200000 + extraTrips * 950000);
+                document.getElementById('kpi-margin').textContent = 'Margin Bersih: 68.6% (Profitable)';
+            }
+        }
+
+        // Render Trips Table (Manajemen View)
+        function renderTripsTable() {
+            const query = (document.getElementById('trip-search')?.value || '').toLowerCase();
+            const tbody = document.getElementById('trips-table-body');
+            tbody.innerHTML = '';
+
+            const filtered = tripsData.filter(t =>
+                t.destination.toLowerCase().includes(query) ||
+                t.sjNo.toLowerCase().includes(query) ||
+                t.id.toLowerCase().includes(query)
+            );
+
+            filtered.forEach(trip => {
+                const netProfit = trip.price - trip.prorataCost;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/90 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4">
+                        <div class="font-bold text-slate-900">${trip.sjNo}</div>
+                        <div class="text-[11px] text-slate-500">${trip.sjDate}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-800">${trip.destination}</div>
+                        <div class="text-[11px] text-slate-400">Dari: ${trip.origin} • ${trip.driver}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-right font-semibold text-slate-800">${trip.volume.toFixed(1)} m³</td>
+                    <td class="py-3.5 px-4 text-right text-slate-600">${trip.weight} kg</td>
+                    <td class="py-3.5 px-4 text-right font-medium text-amber-700">${formatIDR(trip.prorataCost)}</td>
+                    <td class="py-3.5 px-4 text-right font-semibold text-slate-900">${formatIDR(trip.price)}</td>
+                    <td class="py-3.5 px-4 text-right font-bold text-emerald-600">${formatIDR(netProfit)}</td>
+                    <td class="py-3.5 px-4 text-center">
+                        <button onclick="openTripDetail('${trip.id}')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white font-semibold rounded-lg border border-blue-200 transition-all">
+                            Detail
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Open Trip Detail Modal
+        function openTripDetail(tripId) {
+            const trip = tripsData.find(t => t.id === tripId);
+            if (!trip) return;
+
+            document.getElementById('modal-trip-id').textContent = `${trip.id} • ${trip.sjNo}`;
+            document.getElementById('modal-trip-route').textContent = `${trip.origin} → ${trip.destination}`;
+            document.getElementById('modal-sj-date').textContent = trip.sjDate;
+            document.getElementById('modal-inv-date').textContent = trip.invDate;
+            document.getElementById('modal-driver').textContent = trip.driver;
+
+            const itemsBody = document.getElementById('modal-items-list');
+            itemsBody.innerHTML = trip.items.map(item => `
+                <tr>
+                    <td class="py-2 px-3 font-mono text-[11px] text-blue-700 font-semibold">${item.code}</td>
+                    <td class="py-2 px-3 font-medium text-slate-800">${item.name}</td>
+                    <td class="py-2 px-3 text-right font-bold">${item.qty} Unit</td>
+                    <td class="py-2 px-3 text-right text-slate-600">${item.vol.toFixed(1)} m³</td>
+                </tr>
+            `).join('');
+
+            const net = trip.price - trip.prorataCost;
+            document.getElementById('modal-price').textContent = formatIDR(trip.price);
+            document.getElementById('modal-prorata').textContent = `- ${formatIDR(trip.prorataCost)}`;
+            document.getElementById('modal-net-profit').textContent = formatIDR(net);
+
+            document.getElementById('trip-detail-modal').classList.remove('hidden');
+        }
+
+        function openCostBreakdownModal() {
+            document.getElementById('cost-breakdown-modal').classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // Render Admin Approval Cards & Reconcile Table
+        function renderAdminSection() {
+            const listEl = document.getElementById('approval-list');
+            const badgeEl = document.getElementById('admin-badge');
+            const countLabelEl = document.getElementById('pending-count-label');
+
+            badgeEl.textContent = pendingApprovals.length;
+            countLabelEl.textContent = `${pendingApprovals.length} Menunggu Verifikasi`;
+
+            if (pendingApprovals.length === 0) {
+                badgeEl.classList.add('hidden');
+                listEl.innerHTML = `
+                    <div class="col-span-2 bg-white p-6 rounded-xl border border-emerald-200 text-center text-xs text-slate-600">
+                        <p class="font-bold text-emerald-700 text-sm mb-1">Semua Input Manual Sudah Diverifikasi!</p>
+                        <p>Tidak ada antrean barang baru yang menunggu persetujuan admin.</p>
+                    </div>
+                `;
+            } else {
+                badgeEl.classList.remove('hidden');
+                listEl.innerHTML = pendingApprovals.map(item => `
+                    <div class="bg-white p-4 rounded-xl border border-amber-300 shadow-sm flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded-md">MANUAL INPUT • ${item.sjNo}</span>
+                                <span class="text-[10px] text-slate-400">${item.timestamp}</span>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900">${item.itemName}</h4>
+                            <p class="text-xs text-slate-600 mt-0.5">Tujuan: <strong>${item.hospital}</strong> (${item.driver})</p>
+                            <div class="flex gap-3 mt-2 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                <span>Qty: <strong>${item.qty} Unit</strong></span>
+                                <span>Vol: <strong>${item.estVol} m³</strong></span>
+                                <span>Berat: <strong>${item.estWeight} kg</strong></span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="approveManualItem('${item.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                <span>Approve & Simpan ke Master DB</span>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Render Reconcile Table
+            const recBody = document.getElementById('admin-reconcile-body');
+            recBody.innerHTML = tripsData.map(t => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4 font-bold text-slate-900">${t.sjNo}</td>
+                    <td class="py-3 px-4 text-slate-700">${t.sjDate}</td>
+                    <td class="py-3 px-4 font-medium text-blue-700">${t.invDate}</td>
+                    <td class="py-3 px-4 text-slate-800">${t.destination}</td>
+                    <td class="py-3 px-4 text-slate-600">${t.driver}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Matched & Archived</span>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function approveManualItem(id) {
+            const idx = pendingApprovals.findIndex(p => p.id === id);
+            if (idx === -1) return;
+            const approved = pendingApprovals.splice(idx, 1)[0];
+
+            // Tambahkan ke Master DB simulasi
+            const newCode = 'NEW-' + Math.floor(100 + Math.random() * 899);
+            masterDatabase[newCode] = {
+                name: approved.itemName,
+                vol: approved.estVol,
+                weight: approved.estWeight,
+                rate: 250000
+            };
+
+            // Tambahkan opsi baru ke dropdown driver
+            const select = document.getElementById('drv-item-code');
+            const opt = document.createElement('option');
+            opt.value = newCode;
+            opt.textContent = `${newCode} — ${approved.itemName} (Vol: ${approved.estVol} m³ | ${approved.estWeight} kg)`;
+            select.appendChild(opt);
+
+            renderAdminSection();
+            showToast('Approved ke Master DB', `"${approved.itemName}" resmi terdaftar dengan kode ${newCode}.`);
+        }
+
+        // Driver Form Logic
+        function toggleManualItemMode() {
+            const isManual = document.getElementById('drv-manual-toggle').checked;
+            const dbFields = document.getElementById('db-lookup-fields');
+            const manualFields = document.getElementById('manual-input-fields');
+
+            if (isManual) {
+                dbFields.classList.add('hidden');
+                manualFields.classList.remove('hidden');
+            } else {
+                dbFields.classList.remove('hidden');
+                manualFields.classList.add('hidden');
+            }
+        }
+
+        function autoFillItemDetails() {
+            const code = document.getElementById('drv-item-code').value;
+            const item = masterDatabase[code];
+            if (item) {
+                document.getElementById('auto-vol').textContent = `${item.vol} m³`;
+                document.getElementById('auto-weight').textContent = `${item.weight} kg`;
+            }
+        }
+
+        function calculateProrataPreview() {
+            const fuel = Number(document.getElementById('cost-fuel').value) || 0;
+            const toll = Number(document.getElementById('cost-toll').value) || 0;
+            const daily = Number(document.getElementById('cost-daily').value) || 0;
+            const total = fuel + toll + daily;
+            const tripCount = tripsData.length;
+            const perTrip = tripCount > 0 ? total / tripCount : total;
+
+            document.getElementById('prorata-total-day').textContent = formatIDR(total);
+            document.getElementById('prorata-trip-count').textContent = `${tripCount} Trip`;
+            document.getElementById('prorata-per-trip').textContent = `${formatIDR(perTrip)} / trip`;
+            return perTrip;
+        }
+
+        function applyDailyProrata() {
+            const newProrata = Math.round(calculateProrataPreview());
+            currentProrataPerTrip = newProrata;
+            tripsData.forEach(t => {
+                t.prorataCost = newProrata;
+            });
+            renderTripsTable();
+            updateDashboardMetrics();
+            showToast('Biaya Prorata Diperbarui', `Seluruh trip hari ini otomatis disesuaikan menjadi ${formatIDR(newProrata)} / trip.`);
+        }
+
+        function handleDriverTripSubmit(e) {
+            e.preventDefault();
+            const rs = document.getElementById('drv-rs').value;
+            const sjNo = document.getElementById('drv-sj').value;
+            const qty = Number(document.getElementById('drv-qty').value) || 1;
+            const isManual = document.getElementById('drv-manual-toggle').checked;
+
+            let itemCode, itemName, unitVol, unitWeight, estPrice;
+
+            if (isManual) {
+                itemName = document.getElementById('manual-item-name').value.trim();
+                if (!itemName) {
+                    showToast('Validasi Gagal', 'Nama barang manual wajib diisi!', 'warning');
+                    return;
+                }
+                itemCode = 'MANUAL-PENDING';
+                unitVol = Number(document.getElementById('manual-item-vol').value) || 1.0;
+                unitWeight = Number(document.getElementById('manual-item-weight').value) || 30;
+                estPrice = qty * 260000;
+
+                // Masukkan ke antrean Approval Admin
+                pendingApprovals.unshift({
+                    id: 'MAN-' + Math.floor(10 + Math.random() * 89),
+                    sjNo: sjNo,
+                    driver: 'Driver 1',
+                    hospital: rs,
+                    itemName: itemName,
+                    qty: qty,
+                    estVol: unitVol * qty,
+                    estWeight: unitWeight * qty,
+                    timestamp: 'Baru saja'
+                });
+                renderAdminSection();
+            } else {
+                itemCode = document.getElementById('drv-item-code').value;
+                const dbItem = masterDatabase[itemCode];
+                itemName = dbItem.name;
+                unitVol = dbItem.vol;
+                unitWeight = dbItem.weight;
+                estPrice = qty * dbItem.rate + 450000;
+            }
+
+            // Tambahkan ke tabel trip utama
+            const newTrip = {
+                id: 'TRP-2612-0' + (tripsData.length + 1),
+                sjNo: sjNo,
+                sjDate: '14 Des 2026',
+                invDate: '14 Des 2026',
+                origin: 'Gudang Utama Bekasi',
+                destination: rs,
+                driver: 'Driver 1',
+                volume: unitVol * qty,
+                weight: unitWeight * qty,
+                prorataCost: currentProrataPerTrip,
+                price: estPrice,
+                items: [
+                    { code: itemCode, name: itemName, qty: qty, vol: unitVol * qty }
+                ]
+            };
+
+            tripsData.unshift(newTrip);
+            calculateProrataPreview();
+            renderTripsTable();
+            renderAdminSection();
+            updateDashboardMetrics();
+
+            // Increment SJ number for next demo
+            document.getElementById('drv-sj').value = 'SJ-2026-' + (1209 + tripsData.length);
+
+            if (isManual) {
+                showToast('Terkirim + Notifikasi Admin', `Trip disimpan & barang "${itemName}" masuk antrean Approval Admin Ops.`, 'warning');
+            } else {
+                showToast('Trip Berhasil Disimpan', `Pengiriman ${sjNo} ke ${rs} otomatis masuk ke Dashboard Manajemen.`);
+            }
+        }
+
+        function exportReport(type) {
+            showToast('Export Berhasil', `Laporan ${type} (Periode Desember 2026) siap diunduh untuk bahan meeting.`);
+        }
+
+        // Initialize Chart.js
+        function initChart() {
+            const ctx = document.getElementById('profitChart').getContext('2d');
+            profitChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Jul 2026', 'Agu 2026', 'Sep 2026', 'Okt 2026', 'Nov 2026', 'Des 2026'],
+                    datasets: [
+                        {
+                            label: 'Omzet Pengiriman (Rp Juta)',
+                            data: [88, 95, 102, 108, 111.3, 122.6],
+                            backgroundColor: '#cbd5e1',
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Biaya Konsumtif / Prorata (Rp Juta)',
+                            data: [31, 33, 34.5, 35.2, 34.8, 38.4],
+                            backgroundColor: '#f59e0b',
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Net Profit (Rp Juta)',
+                            data: [57, 62, 67.5, 72.8, 76.5, 84.2],
+                            backgroundColor: '#10b981',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                font: { family: 'Inter', size: 11 }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                callback: value => 'Rp ' + value + ' Jt'
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Boot Application
+        window.onload = function () {
+            lucide.createIcons();
+            renderTripsTable();
+            renderAdminSection();
+            calculateProrataPreview();
+            initChart();
+        };
+    </script>
+</body>
+</html>
